@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>桌鐘</title>
+<style>
+  html,body{margin:0;padding:0;background:#000;color:#fff;height:100%;overflow:hidden;
+    font-family:"PingFang TC","Helvetica Neue",Helvetica,Arial,sans-serif;
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:rgba(0,0,0,0);}
+  #stage{position:absolute;top:0;left:0;right:0;bottom:0;}
+  .col{position:absolute;top:0;bottom:0;}
+  #leftCol{left:0;width:56%;}
+  #rightCol{right:0;width:44%;}
+  #clockBox{position:absolute;top:50%;left:50%;}
+  canvas{display:block;}
+  #rightInner{position:absolute;top:50%;left:0;right:6%;margin-top:-270px;}
+  #dateLine{font-size:34px;font-weight:300;letter-spacing:2px;color:#eee;text-align:center;}
+  #weather{font-size:26px;font-weight:300;color:#bbb;text-align:center;margin:14px 0 20px 0;min-height:72px;line-height:1.4;}
+  #weather b{color:#ffb347;font-weight:400;}
+  table#cal{margin:0 auto;border-collapse:collapse;}
+  #cal th{font-size:19px;font-weight:400;color:#888;width:52px;height:36px;text-align:center;}
+  #cal td{font-size:25px;font-weight:300;color:#ddd;width:52px;height:48px;text-align:center;vertical-align:middle;}
+  #cal td.dim{color:#444;}
+  #cal td.today span{display:inline-block;width:44px;height:44px;line-height:44px;border:3px solid #e33;border-radius:50%;color:#fff;}
+  #calTitle{font-size:24px;color:#999;text-align:center;margin-bottom:8px;letter-spacing:4px;}
+  #digital{position:absolute;top:50%;left:0;right:0;margin-top:-130px;text-align:center;display:none;}
+  #digitalTime{font-size:190px;font-weight:200;letter-spacing:4px;line-height:1;}
+  #digitalDate{font-size:36px;font-weight:300;color:#bbb;margin-top:18px;letter-spacing:3px;}
+  #hint{position:absolute;bottom:14px;left:0;right:0;text-align:center;font-size:16px;color:#555;letter-spacing:2px;}
+  body.mode1 #rightCol{display:none;}
+  body.mode1 #leftCol{width:100%;}
+  body.mode2 #leftCol,body.mode2 #rightCol{display:none;}
+  body.mode2 #digital{display:block;}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="col" id="leftCol"><div id="clockBox"><canvas id="cv" width="640" height="640"></canvas></div></div>
+  <div class="col" id="rightCol"><div id="rightInner">
+    <div id="dateLine">----</div>
+    <div id="weather">彰化天氣載入中…</div>
+    <div id="calTitle"></div>
+    <table id="cal"></table>
+  </div></div>
+  <div id="digital"><div id="digitalTime">--:--</div><div id="digitalDate"></div></div>
+  <div id="hint">點畫面切換模式</div>
+</div>
+<script>
+(function(){
+  "use strict";
+  var WEEK=["日","一","二","三","四","五","六"];
+  var mode=0;
+  try{ mode=parseInt(localStorage.getItem("clockMode")||"0",10)||0; }catch(e){}
+  function applyMode(){ document.body.className=mode===1?"mode1":(mode===2?"mode2":""); layout(); }
+  document.body.addEventListener("click",function(){
+    mode=(mode+1)%3;
+    try{ localStorage.setItem("clockMode",String(mode)); }catch(e){}
+    applyMode();
+  },false);
+  var cv=document.getElementById("cv"), ctx=cv.getContext("2d"), size=640;
+  function layout(){
+    var w=window.innerWidth,h=window.innerHeight;
+    var avail=mode===1?w:Math.floor(w*0.56);
+    size=Math.min(avail,h)-30; if(size<200)size=200;
+    cv.width=size; cv.height=size;
+    var box=document.getElementById("clockBox");
+    box.style.marginLeft=(-size/2)+"px"; box.style.marginTop=(-size/2)+"px";
+    draw();
+  }
+  window.addEventListener("resize",layout,false);
+  window.addEventListener("orientationchange",function(){setTimeout(layout,300);},false);
+  function pad(n){return (n<10?"0":"")+n;}
+  function draw(){
+    var now=new Date();
+    var s=now.getSeconds()+now.getMilliseconds()/1000;
+    var m=now.getMinutes()+s/60;
+    var hr=(now.getHours()%12)+m/60;
+    var c=size/2,R=size/2-14,i,a;
+    ctx.clearRect(0,0,size,size);
+    ctx.beginPath();ctx.arc(c,c,R,0,Math.PI*2);ctx.strokeStyle="#333";ctx.lineWidth=3;ctx.stroke();
+    for(i=0;i<60;i++){
+      a=i*Math.PI/30; var big=(i%5===0),r1=R-(big?26:13);
+      ctx.beginPath();
+      ctx.moveTo(c+Math.sin(a)*r1,c-Math.cos(a)*r1);
+      ctx.lineTo(c+Math.sin(a)*(R-4),c-Math.cos(a)*(R-4));
+      ctx.strokeStyle=big?"#ddd":"#555";ctx.lineWidth=big?6:3;ctx.stroke();
+    }
+    function hand(angle,len,width,color,tail){
+      ctx.beginPath();
+      ctx.moveTo(c-Math.sin(angle)*tail,c+Math.cos(angle)*tail);
+      ctx.lineTo(c+Math.sin(angle)*len,c-Math.cos(angle)*len);
+      ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap="round";ctx.stroke();
+    }
+    hand(hr*Math.PI/6,R*0.52,15,"#fff",R*0.10);
+    hand(m*Math.PI/30,R*0.78,10,"#fff",R*0.12);
+    hand(s*Math.PI/30,R*0.86,4,"#ff8c1a",R*0.20);
+    ctx.beginPath();ctx.arc(c,c,11,0,Math.PI*2);ctx.fillStyle="#ff8c1a";ctx.fill();
+    ctx.beginPath();ctx.arc(c,c,5,0,Math.PI*2);ctx.fillStyle="#000";ctx.fill();
+  }
+  var lastDay=-1;
+  function updateText(){
+    var now=new Date();
+    var ds=now.getFullYear()+" 年 "+(now.getMonth()+1)+" 月 "+now.getDate()+" 日 星期"+WEEK[now.getDay()];
+    document.getElementById("dateLine").innerHTML=ds;
+    document.getElementById("digitalTime").innerHTML=pad(now.getHours())+":"+pad(now.getMinutes());
+    document.getElementById("digitalDate").innerHTML=ds;
+    if(now.getDate()!==lastDay){lastDay=now.getDate();buildCal(now);}
+  }
+  function buildCal(now){
+    var y=now.getFullYear(),mo=now.getMonth(),i,d,cell=0;
+    document.getElementById("calTitle").innerHTML=y+" / "+(mo+1);
+    var first=new Date(y,mo,1).getDay();
+    var days=new Date(y,mo+1,0).getDate();
+    var prev=new Date(y,mo,0).getDate();
+    var html="<tr>";
+    for(i=0;i<7;i++)html+="<th>"+WEEK[i]+"</th>";
+    html+="</tr><tr>";
+    for(i=first-1;i>=0;i--){html+='<td class="dim">'+(prev-i)+"</td>";cell++;}
+    for(d=1;d<=days;d++){
+      if(cell>0&&cell%7===0)html+="</tr><tr>";
+      html+= d===now.getDate() ? '<td class="today"><span>'+d+"</span></td>" : "<td>"+d+"</td>";
+      cell++;
+    }
+    var tail=1;
+    while(cell%7!==0){html+='<td class="dim">'+tail+"</td>";tail++;cell++;}
+    document.getElementById("cal").innerHTML=html+"</tr>";
+  }
+  var nudge=0;
+  function burnIn(){
+    nudge=(nudge+1)%4;
+    var st=document.getElementById("stage");
+    st.style.left=[0,4,0,-4][nudge]+"px"; st.style.top=[0,3,6,3][nudge]+"px";
+  }
+  var WCODE={0:"晴",1:"晴時多雲",2:"多雲",3:"陰",45:"霧",48:"霧",51:"毛毛雨",53:"毛毛雨",55:"毛毛雨",
+    61:"小雨",63:"雨",65:"大雨",71:"小雪",73:"雪",75:"大雪",80:"陣雨",81:"陣雨",82:"大陣雨",
+    95:"雷雨",96:"雷雨夾雹",99:"雷雨夾雹"};
+  function weather(){
+    var url="https://api.open-meteo.com/v1/forecast?latitude=24.05&longitude=120.54"+
+      "&current=temperature_2m,relative_humidity_2m,weather_code"+
+      "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max"+
+      "&timezone=Asia%2FTaipei&forecast_days=1";
+    var xhr=new XMLHttpRequest();
+    xhr.open("GET",url,true);
+    xhr.onreadystatechange=function(){
+      if(xhr.readyState!==4)return;
+      var el=document.getElementById("weather");
+      if(xhr.status!==200){el.innerHTML="彰化天氣暫時取不到";return;}
+      try{
+        var j=JSON.parse(xhr.responseText),cur=j.current,day=j.daily;
+        el.innerHTML="彰化 <b>"+Math.round(cur.temperature_2m)+"°C</b> "+(WCODE[cur.weather_code]||"")+
+          "　"+Math.round(day.temperature_2m_min[0])+"–"+Math.round(day.temperature_2m_max[0])+"°C"+
+          "<br>濕度 "+cur.relative_humidity_2m+"%　降雨機率 "+day.precipitation_probability_max[0]+"%";
+      }catch(e){el.innerHTML="彰化天氣暫時取不到";}
+    };
+    xhr.send(null);
+  }
+  applyMode(); updateText(); weather();
+  setInterval(draw,200); setInterval(updateText,1000);
+  setInterval(burnIn,60000); setInterval(weather,30*60*1000);
+  setTimeout(function(){document.getElementById("hint").style.display="none";},6000);
+})();
+</script>
+</body>
+</html>
